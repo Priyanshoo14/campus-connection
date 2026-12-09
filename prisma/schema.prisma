@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  name             String
+  email            String   @unique
+  passwordHash     String
+  role             String   @default("student")
+  status           String   @default("approved")
+  avatar           String   @default("")
+  program          String   @default("")
+  batch            String   @default("")
+  profileCompleted Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  profile                Profile?
+  sentConnections        Connection[]        @relation("ConnectionRequester")
+  receivedConnections    Connection[]        @relation("ConnectionRecipient")
+  sentMessages           Message[]           @relation("MessageSender")
+  receivedMessages       Message[]           @relation("MessageRecipient")
+  mentorshipAsMentee     MentorshipRequest[] @relation("MentorshipMentee")
+  mentorshipAsMentor     MentorshipRequest[] @relation("MentorshipMentor")
+  postedJobs             Job[]
+  jobApplications        JobApplication[]
+  organizedEvents        Event[]
+  eventRegistrations     EventRegistration[]
+  posts                  Post[]
+  postLikes              PostLike[]
+  postComments           PostComment[]
+  createdGroups          Group[]
+  groupMemberships       GroupMember[]
+  notifications          Notification[]      @relation("NotificationUser")
+  triggeredNotifications Notification[]      @relation("NotificationActor")
+
+  @@index([role, status])
+  @@index([program, batch])
+}
+
+model Profile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline           String   @default("")
+  company            String   @default("")
+  jobTitle           String   @default("")
+  city               String   @default("")
+  bio                String   @default("")
+  skills             String   @default("[]")
+  linkedinUrl        String   @default("")
+  githubUrl          String   @default("")
+  portfolioUrl       String   @default("")
+  isMentor           Boolean  @default(false)
+  mentorTopics       String   @default("[]")
+  mentorAvailability String   @default("")
+  mentorBio          String   @default("")
+  experienceYears    Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([company, city])
+  @@index([isMentor])
+}
+
+model Connection {
+  id          String   @id @default(cuid())
+  requesterId String
+  recipientId String
+  requester   User     @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  status      String   @default("pending")
+  message     String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([requesterId, recipientId])
+  @@index([recipientId, status])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  recipientId String
+  sender      User     @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient   User     @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  content     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([senderId, recipientId, createdAt])
+  @@index([recipientId, read])
+}
+
+model MentorshipRequest {
+  id            String   @id @default(cuid())
+  menteeId      String
+  mentorId      String
+  mentee        User     @relation("MentorshipMentee", fields: [menteeId], references: [id], onDelete: Cascade)
+  mentor        User     @relation("MentorshipMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  topic         String
+  message       String
+  preferredDate String   @default("")
+  status        String   @default("pending")
+  meetingLink   String   @default("")
+  scheduledAt   String   @default("")
+  mentorNotes   String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([mentorId, status])
+  @@index([menteeId, status])
+}
+
+model Job {
+  id                String           @id @default(cuid())
+  postedById        String
+  postedBy          User             @relation(fields: [postedById], references: [id], onDelete: Cascade)
+  title             String
+  company           String
+  location          String
+  locationType      String           @default("Hybrid")
+  jobType           String           @default("Full-Time")
+  salaryRange       String           @default("Competitive")
+  skills            String           @default("[]")
+  description       String
+  applyUrl          String           @default("")
+  referralAvailable Boolean          @default(true)
+  deadline          DateTime
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  applications      JobApplication[]
+
+  @@index([isActive, createdAt])
+  @@index([jobType, locationType])
+}
+
+model JobApplication {
+  id          String   @id @default(cuid())
+  jobId       String
+  applicantId String
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant   User     @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  resumeUrl   String
+  coverNote   String
+  status      String   @default("submitted")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([jobId, applicantId])
+}
+
+model Event {
+  id            String              @id @default(cuid())
+  organizerId   String
+  organizer     User                @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  title         String
+  description   String
+  eventType     String              @default("In-Person")
+  category      String              @default("Campus Meet")
+  date          DateTime
+  endDate       DateTime?
+  location      String
+  meetingLink   String              @default("")
+  bannerUrl     String              @default("")
+  capacity      Int                 @default(100)
+  isPublic      Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  registrations EventRegistration[]
+
+  @@index([date, isPublic])
+}
+
+model EventRegistration {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("registered")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventId, userId])
+}
+
+model Group {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String
+  category    String        @default("Department")
+  program     String        @default("")
+  batch       String        @default("")
+  city        String        @default("")
+  coverUrl    String        @default("")
+  createdById String
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  members     GroupMember[]
+  posts       Post[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([category])
+}
+
+model GroupMember {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+}
+
+model Post {
+  id            String        @id @default(cuid())
+  authorId      String
+  author        User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content       String
+  imageUrl      String        @default("")
+  category      String        @default("update")
+  groupId       String?
+  group         Group?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  likes         PostLike[]
+  comments      PostComment[]
+  commentsCount Int           @default(0)
+  isPinned      Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([createdAt])
+  @@index([category, createdAt])
+  @@index([groupId, createdAt])
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([postId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  actorId   String?
+  user      User     @relation("NotificationUser", fields: [userId], references: [id], onDelete: Cascade)
+  actor     User?    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type      String
+  title     String
+  message   String
+  link      String   @default("/")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, read, createdAt])
+}
